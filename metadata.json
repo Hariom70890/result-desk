@@ -1,0 +1,6 @@
+{
+  "name": "Workbook Inspector",
+  "description": "Inspect multi-sheet Excel workbooks, formulas, and cross-sheet dependencies, and export structured blueprints.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

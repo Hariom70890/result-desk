@@ -1,0 +1,336 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function hasValidSchoolParent(userId) {
+      return exists(/databases/$(database)/documents/schools/$(userId)) &&
+        get(/databases/$(database)/documents/schools/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidSchool(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'profile', 'mainSubjects', 'additionalSubjects',
+          'coScholasticSubjects', 'marksSetting', 'dateSheet', 'workingDays',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'profile', 'mainSubjects', 'additionalSubjects',
+          'coScholasticSubjects', 'marksSetting', 'dateSheet', 'workingDays',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.profile is map &&
+        data.profile.keys().hasOnly([
+          'schoolName', 'diseCode', 'medium', 'className', 'session',
+          'block', 'district', 'sankul', 'assemblyConstituency',
+          'schoolCategory', 'contact', 'email', 'address',
+          'headOfSchool', 'examInCharge'
+        ]) &&
+        data.profile.keys().size() <= 15 &&
+        data.mainSubjects is list &&
+        data.mainSubjects.size() <= 6 &&
+        (data.mainSubjects.size() == 0 || data.mainSubjects[0] is map) &&
+        data.additionalSubjects is list &&
+        data.additionalSubjects.size() <= 3 &&
+        (data.additionalSubjects.size() == 0 || data.additionalSubjects[0] is map) &&
+        data.coScholasticSubjects is list &&
+        data.coScholasticSubjects.size() <= 12 &&
+        (data.coScholasticSubjects.size() == 0 || data.coScholasticSubjects[0] is map) &&
+        data.marksSetting is map &&
+        data.marksSetting.keys().size() <= 20 &&
+        data.dateSheet is map &&
+        data.dateSheet.keys().hasOnly(['Quarterly', 'Half Yearly', 'Pre-Board', 'Annual']) &&
+        data.workingDays is map &&
+        data.workingDays.keys().hasOnly([
+          'April', 'May', 'June', 'July', 'August', 'September',
+          'October', 'November', 'December', 'January', 'February', 'March'
+        ]) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll([
+          'ownerId', 'rollNo', 'scholarNo', 'name', 'fatherName', 'motherName',
+          'dob', 'className', 'section', 'gender', 'category', 'subCategory',
+          'religion', 'samagraId', 'familyId', 'aadhaarNo', 'pen', 'apaarId',
+          'medium', 'admissionDate', 'admissionClass', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'rollNo', 'scholarNo', 'name', 'fatherName', 'motherName',
+          'dob', 'className', 'section', 'gender', 'category', 'subCategory',
+          'religion', 'samagraId', 'familyId', 'aadhaarNo', 'pen', 'apaarId',
+          'medium', 'admissionDate', 'admissionClass', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isBoundedString(data.rollNo, 1, 32) &&
+        isBoundedString(data.scholarNo, 0, 40) &&
+        isBoundedString(data.name, 1, 120) &&
+        isBoundedString(data.fatherName, 0, 120) &&
+        isBoundedString(data.motherName, 0, 120) &&
+        isBoundedString(data.dob, 0, 24) &&
+        isBoundedString(data.className, 0, 32) &&
+        isBoundedString(data.section, 0, 16) &&
+        data.gender in ['Boy', 'Girl', 'Other'] &&
+        data.category in ['SC', 'ST', 'OBC', 'GEN.'] &&
+        isBoundedString(data.subCategory, 0, 40) &&
+        isBoundedString(data.religion, 0, 40) &&
+        isBoundedString(data.samagraId, 0, 32) &&
+        isBoundedString(data.familyId, 0, 32) &&
+        isBoundedString(data.aadhaarNo, 0, 24) &&
+        isBoundedString(data.pen, 0, 32) &&
+        isBoundedString(data.apaarId, 0, 32) &&
+        isBoundedString(data.medium, 0, 32) &&
+        isBoundedString(data.admissionDate, 0, 24) &&
+        isBoundedString(data.admissionClass, 0, 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMarksRecord(data) {
+      return data.keys().hasAll([
+          'ownerId', 'studentId', 'monthlyMain', 'monthlyAdditional',
+          'examMain', 'examAdditional', 'coScholastic',
+          'monthlyAttendance', 'examAttendance', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'studentId', 'monthlyMain', 'monthlyAdditional',
+          'examMain', 'examAdditional', 'coScholastic',
+          'monthlyAttendance', 'examAttendance', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.studentId) &&
+        data.monthlyMain is map &&
+        data.monthlyMain.keys().hasOnly([
+          'April', 'May', 'June', 'July', 'August', 'September',
+          'October', 'November', 'December', 'January', 'February', 'March'
+        ]) &&
+        data.monthlyAdditional is map &&
+        data.monthlyAdditional.keys().hasOnly([
+          'April', 'May', 'June', 'July', 'August', 'September',
+          'October', 'November', 'December', 'January', 'February', 'March'
+        ]) &&
+        data.examMain is map &&
+        data.examMain.keys().hasOnly(['Quarterly', 'Half Yearly', 'Pre-Board', 'Annual']) &&
+        data.examAdditional is map &&
+        data.examAdditional.keys().hasOnly(['Quarterly', 'Half Yearly', 'Pre-Board', 'Annual']) &&
+        data.coScholastic is map &&
+        data.coScholastic.keys().hasOnly(['Quarterly', 'Half Yearly', 'Pre-Board', 'Annual']) &&
+        data.monthlyAttendance is map &&
+        data.monthlyAttendance.keys().hasOnly([
+          'April', 'May', 'June', 'July', 'August', 'September',
+          'October', 'November', 'December', 'January', 'February', 'March'
+        ]) &&
+        data.examAttendance is map &&
+        data.examAttendance.keys().hasOnly(['Quarterly', 'Half Yearly', 'Pre-Board', 'Annual']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCertificate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'studentId', 'rollNo', 'scholarNo', 'studentName',
+          'fatherName', 'motherName', 'dob', 'gender', 'category',
+          'subCategory', 'religion', 'samagraId', 'familyId', 'aadhaarNo',
+          'pen', 'apaarId', 'medium', 'tcNo', 'tcIssueDate', 'admissionDate',
+          'lastClassPassedDate', 'admissionClass', 'lastPassedClass',
+          'presentClass', 'result', 'behaviour', 'attendance',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'studentId', 'rollNo', 'scholarNo', 'studentName',
+          'fatherName', 'motherName', 'dob', 'gender', 'category',
+          'subCategory', 'religion', 'samagraId', 'familyId', 'aadhaarNo',
+          'pen', 'apaarId', 'medium', 'tcNo', 'tcIssueDate', 'admissionDate',
+          'lastClassPassedDate', 'admissionClass', 'lastPassedClass',
+          'presentClass', 'result', 'behaviour', 'attendance',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.studentId) &&
+        isBoundedString(data.rollNo, 1, 32) &&
+        isBoundedString(data.scholarNo, 0, 40) &&
+        isBoundedString(data.studentName, 1, 120) &&
+        isBoundedString(data.fatherName, 0, 120) &&
+        isBoundedString(data.motherName, 0, 120) &&
+        isBoundedString(data.dob, 0, 24) &&
+        isBoundedString(data.gender, 0, 16) &&
+        isBoundedString(data.category, 0, 16) &&
+        isBoundedString(data.subCategory, 0, 40) &&
+        isBoundedString(data.religion, 0, 40) &&
+        isBoundedString(data.samagraId, 0, 32) &&
+        isBoundedString(data.familyId, 0, 32) &&
+        isBoundedString(data.aadhaarNo, 0, 24) &&
+        isBoundedString(data.pen, 0, 32) &&
+        isBoundedString(data.apaarId, 0, 32) &&
+        isBoundedString(data.medium, 0, 32) &&
+        isBoundedString(data.tcNo, 1, 40) &&
+        isBoundedString(data.tcIssueDate, 0, 24) &&
+        isBoundedString(data.admissionDate, 0, 24) &&
+        isBoundedString(data.lastClassPassedDate, 0, 24) &&
+        isBoundedString(data.admissionClass, 0, 32) &&
+        isBoundedString(data.lastPassedClass, 0, 32) &&
+        isBoundedString(data.presentClass, 0, 32) &&
+        isBoundedString(data.result, 0, 32) &&
+        isBoundedString(data.behaviour, 0, 80) &&
+        isBoundedString(data.attendance, 0, 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /schools/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidSchool(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidSchool(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['mainSubjects', 'additionalSubjects', 'coScholasticSubjects', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['marksSetting', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['dateSheet', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['workingDays', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'profile', 'mainSubjects', 'additionalSubjects', 'coScholasticSubjects',
+            'marksSetting', 'dateSheet', 'workingDays', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /students/{studentId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(studentId) && hasValidSchoolParent(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid && hasValidSchoolParent(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          isValidStudent(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidSchoolParent(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          isValidStudent(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasValidSchoolParent(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'rollNo', 'scholarNo', 'name', 'fatherName', 'motherName',
+            'dob', 'className', 'section', 'gender', 'category', 'subCategory',
+            'religion', 'samagraId', 'familyId', 'aadhaarNo', 'pen', 'apaarId',
+            'medium', 'admissionDate', 'admissionClass', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(studentId) && hasValidSchoolParent(userId);
+      }
+
+      match /marks/{studentId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(studentId) && hasValidSchoolParent(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid && hasValidSchoolParent(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          isValidMarksRecord(incoming()) &&
+          incoming().studentId == studentId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidSchoolParent(userId) &&
+          exists(/databases/$(database)/documents/schools/$(userId)/students/$(incoming().studentId));
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(studentId) &&
+          isValidMarksRecord(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().studentId == existing().studentId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasValidSchoolParent(userId) &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['monthlyMain', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['monthlyAdditional', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['examMain', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['examAdditional', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['coScholastic', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['monthlyAttendance', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['examAttendance', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'monthlyMain', 'monthlyAdditional', 'examMain', 'examAdditional',
+              'coScholastic', 'monthlyAttendance', 'examAttendance', 'updatedAt'
+            ])
+          );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(studentId) && hasValidSchoolParent(userId);
+      }
+
+      match /certificates/{certId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(certId) && hasValidSchoolParent(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid && hasValidSchoolParent(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(certId) &&
+          isValidCertificate(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidSchoolParent(userId) &&
+          exists(/databases/$(database)/documents/schools/$(userId)/students/$(incoming().studentId));
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(certId) &&
+          isValidCertificate(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().studentId == existing().studentId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasValidSchoolParent(userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'rollNo', 'scholarNo', 'studentName', 'fatherName', 'motherName',
+            'dob', 'gender', 'category', 'subCategory', 'religion',
+            'samagraId', 'familyId', 'aadhaarNo', 'pen', 'apaarId', 'medium',
+            'tcNo', 'tcIssueDate', 'admissionDate', 'lastClassPassedDate',
+            'admissionClass', 'lastPassedClass', 'presentClass', 'result',
+            'behaviour', 'attendance', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(certId) && hasValidSchoolParent(userId);
+      }
+    }
+  }
+}
