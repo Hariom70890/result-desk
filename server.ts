@@ -3,7 +3,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { MongoClient, type Db } from 'mongodb';
-import { createServer as createViteServer } from 'vite';
+// import { createServer as createViteServer } from 'vite';
 import type {
   AdminSchoolSummary,
   AuthRole,
@@ -24,13 +24,13 @@ import type {
   StudentRecord,
   SubjectItem,
   WorkingDaysMap,
-} from './src/types/school.ts';
+} from './src/types/school.js';
 import {
   getClassConfigKey,
   getClassPreset,
   normalizeClassLabel,
   normalizeStreamLabel,
-} from './src/utils/classPresets.ts';
+} from './src/utils/classPresets.js';
 
 const PORT = 3000;
 const DEFAULT_DB_NAME = 'school_result_2026_27';
@@ -1454,8 +1454,10 @@ async function buildAdminSchoolList(db: Db): Promise<AdminSchoolSummary[]> {
   return results;
 }
 
-async function startServer(): Promise<void> {
-  const app = express();
+const app = express();
+export default app;
+
+function setupApp(): void {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
@@ -2649,48 +2651,24 @@ async function startServer(): Promise<void> {
     res.status(500).json({ code: 'INTERNAL_ERROR', error: 'An unexpected server error occurred.' });
   });
 
-  // Serve Vite middleware in dev, or built dist/ in production
+  }
+
+setupApp();
+
+async function startLocal(): Promise<void> {
   if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        hmr: false,
-        ws: false,
-      },
+    const { createServer } = await import('vite');
+    const vite = await createServer({
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
-    });
-    // Vite 8 still injects /@vite/client with a ws://:24678 connect call in middlewareMode
-    // even when hmr/ws are false; keep all style/helper exports intact and skip only connect().
-    app.get('/@vite/client', async (_req, res, next) => {
-      try {
-        const result = await vite.transformRequest('/@vite/client');
-        if (!result?.code) {
-          next();
-          return;
-        }
-        const patched = result.code.replace(
-          'transport.connect(createHMRHandler(handleMessage));',
-          '/* HMR WebSocket disabled in proxy middleware mode */',
-        );
-        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.send(patched);
-      } catch {
-        next();
-      }
     });
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+    app.get('*', (_req, res) => res.sendFile(path.join(distDir, 'index.html')));
   }
-
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server listening on http://0.0.0.0:${PORT}`);
-  });
+  app.listen(PORT, '0.0.0.0', () => console.log(`Server on port ${PORT}`));
 }
 
-void startServer();
+if (!process.env.VERCEL) void startLocal();
