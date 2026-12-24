@@ -1,0 +1,63 @@
+{
+  "name": "result-sheet-desktop",
+  "productName": "Result Sheet 2026-27",
+  "version": "1.0.0",
+  "description": "Official Windows desktop app for Result Sheet 2026-27 multi-school examination, marksheet, and BRC result management.",
+  "author": "Hariom Verma <+91 7089008571>",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis portable --x64",
+    "dist:installer": "electron-builder --win nsis --x64",
+    "dist:portable": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.resultsheet.app2026",
+    "productName": "Result Sheet 2026-27",
+    "copyright": "Copyright © 2026 Result Sheet 2026-27",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "app-config.json",
+      "assets/**/*"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "ResultSheet-${version}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Result Sheet 2026-27",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "ResultSheet-Setup-2026-27.${ext}"
+    },
+    "portable": {
+      "artifactName": "ResultSheet-Portable-2026-27.${ext}"
+    }
+  }
+}

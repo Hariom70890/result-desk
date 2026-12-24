@@ -8,25 +8,38 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { useOnlineStatus, usePWAInstall } from '../../hooks/usePWAInstall';
+import {
+  triggerWindowsInstallerDownload,
+  useOnlineStatus,
+  usePWAInstall,
+} from '../../hooks/usePWAInstall';
 
 export const APP_LOGO_SRC = '/pwa-192x192.png';
 
 interface InstallGuideModalProps {
   open: boolean;
+  isWindows: boolean;
   isIOS: boolean;
   isAndroid: boolean;
+  windowsInstallerUrl: string;
   onClose: () => void;
 }
 
-function InstallGuideModal({ open, isIOS, isAndroid, onClose }: InstallGuideModalProps) {
+function InstallGuideModal({
+  open,
+  isWindows,
+  isIOS,
+  isAndroid,
+  windowsInstallerUrl,
+  onClose,
+}: InstallGuideModalProps) {
   if (!open) return null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Add Result Sheet 2026-27 to Home Screen"
+      aria-label="Install Result Sheet 2026-27 App"
       className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 sm:p-4"
     >
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-xl">
@@ -40,10 +53,12 @@ function InstallGuideModal({ open, isIOS, isAndroid, onClose }: InstallGuideModa
             />
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-slate-900 leading-tight">
-                Add Result Sheet App
+                {isWindows ? 'Install Windows Desktop App' : 'Add Result Sheet App'}
               </h3>
               <p className="mt-0.5 text-[11px] text-slate-500">
-                Quick full-screen access from your home screen
+                {isWindows
+                  ? 'Real .exe desktop installer — not a browser shortcut'
+                  : 'Quick full-screen access from your home screen'}
               </p>
             </div>
           </div>
@@ -58,14 +73,66 @@ function InstallGuideModal({ open, isIOS, isAndroid, onClose }: InstallGuideModa
         </div>
 
         <div className="mt-4 space-y-3 rounded-lg border border-emerald-100 bg-emerald-50/60 p-3.5 text-xs text-slate-700">
-          {isIOS ? (
+          {isWindows ? (
+            windowsInstallerUrl ? (
+              <ol className="space-y-2.5">
+                <li className="flex items-start gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-[10px] font-bold text-white">
+                    1
+                  </span>
+                  <span>
+                    Click <strong className="text-slate-900">Download .exe Installer</strong> below to save <span className="font-mono text-[11px]">ResultSheet-Setup-2026-27.exe</span>.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-[10px] font-bold text-white">
+                    2
+                  </span>
+                  <span>
+                    Run the downloaded file to install <strong className="text-slate-900">Result Sheet 2026-27</strong> as a standalone Windows app with its own Start Menu &amp; Desktop icon.
+                  </span>
+                </li>
+              </ol>
+            ) : (
+              <div className="space-y-2.5">
+                <p className="font-semibold text-emerald-950">
+                  Windows Installer (.exe) is ready to build
+                </p>
+                <ol className="space-y-2">
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-[10px] font-bold text-white">
+                      1
+                    </span>
+                    <span>
+                      Build <span className="font-mono text-[11px]">ResultSheet-Setup-2026-27.exe</span> using the included <span className="font-mono text-[11px]">desktop</span> project or GitHub Actions workflow.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-[10px] font-bold text-white">
+                      2
+                    </span>
+                    <span>
+                      Upload the <span className="font-mono text-[11px]">.exe</span> and set <span className="font-mono text-[11px]">VITE_WINDOWS_INSTALLER_URL</span> so this button downloads it automatically.
+                    </span>
+                  </li>
+                </ol>
+                <p className="pt-1 text-[11px] text-slate-600">
+                  Once installed, it appears in Windows Settings → Apps like any regular desktop software (not a Chrome shortcut).
+                </p>
+              </div>
+            )
+          ) : isIOS ? (
             <ol className="space-y-2.5">
               <li className="flex items-start gap-2.5">
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-800 text-[10px] font-bold text-white">
                   1
                 </span>
                 <span>
-                  Tap the <strong className="inline-flex items-center gap-1 text-slate-900"><Share className="h-3.5 w-3.5 text-emerald-800" /> Share</strong> button in the Safari toolbar.
+                  Tap the{' '}
+                  <strong className="inline-flex items-center gap-1 text-slate-900">
+                    <Share className="h-3.5 w-3.5 text-emerald-800" /> Share
+                  </strong>{' '}
+                  button in the Safari toolbar.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -84,7 +151,11 @@ function InstallGuideModal({ open, isIOS, isAndroid, onClose }: InstallGuideModa
                   1
                 </span>
                 <span>
-                  Open the browser menu <strong className="inline-flex items-center gap-0.5 text-slate-900"><MoreVertical className="h-3.5 w-3.5 text-emerald-800" /> (3 dots)</strong> at the top-right.
+                  Open the browser menu{' '}
+                  <strong className="inline-flex items-center gap-0.5 text-slate-900">
+                    <MoreVertical className="h-3.5 w-3.5 text-emerald-800" /> (3 dots)
+                  </strong>{' '}
+                  at the top-right.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -103,7 +174,7 @@ function InstallGuideModal({ open, isIOS, isAndroid, onClose }: InstallGuideModa
                   1
                 </span>
                 <span>
-                  Open this page in Chrome or Edge directly (outside an embedded preview if needed).
+                  Open this page in Chrome or Edge directly.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -111,20 +182,43 @@ function InstallGuideModal({ open, isIOS, isAndroid, onClose }: InstallGuideModa
                   2
                 </span>
                 <span>
-                  Click the <strong className="inline-flex items-center gap-1 text-slate-900"><Monitor className="h-3.5 w-3.5 text-emerald-800" /> Install</strong> icon in the address bar or browser menu.
+                  Click the{' '}
+                  <strong className="inline-flex items-center gap-1 text-slate-900">
+                    <Monitor className="h-3.5 w-3.5 text-emerald-800" /> Install
+                  </strong>{' '}
+                  option in the address bar or browser menu.
                 </span>
               </li>
             </ol>
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="mt-4 inline-flex h-9 w-full items-center justify-center rounded-md bg-emerald-800 px-4 text-xs font-semibold text-white hover:bg-emerald-900"
-        >
-          Got It
-        </button>
+        <div className="mt-4 flex flex-col gap-2">
+          {isWindows && windowsInstallerUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                triggerWindowsInstallerDownload(windowsInstallerUrl);
+                onClose();
+              }}
+              className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-emerald-800 px-4 text-xs font-semibold text-white hover:bg-emerald-900"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download .exe Installer
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className={`inline-flex h-9 w-full items-center justify-center rounded-md px-4 text-xs font-semibold ${
+              isWindows && windowsInstallerUrl
+                ? 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                : 'bg-emerald-800 text-white hover:bg-emerald-900'
+            }`}
+          >
+            Got It
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -136,14 +230,33 @@ interface PWAInstallButtonProps {
 }
 
 export function PWAInstallButton({ variant = 'header', className = '' }: PWAInstallButtonProps) {
-  const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    isDesktopApp,
+    isWindows,
+    isIOS,
+    isAndroid,
+    windowsInstallerUrl,
+    install,
+  } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
-  if (isInstalled) {
+  if (isInstalled || isDesktopApp) {
     return null;
   }
 
   const handleClick = async () => {
+    // On Windows desktop, prioritize the real .exe installer instead of Chrome's shortcut prompt
+    if (isWindows) {
+      if (windowsInstallerUrl) {
+        triggerWindowsInstallerDownload(windowsInstallerUrl);
+        return;
+      }
+      setShowGuide(true);
+      return;
+    }
+
     if (isInstallable) {
       const outcome = await install();
       if (outcome === 'unavailable') {
@@ -161,24 +274,32 @@ export function PWAInstallButton({ variant = 'header', className = '' }: PWAInst
         ? 'inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap'
         : 'inline-flex h-8 sm:h-9 items-center gap-1.5 rounded-md border border-emerald-700 bg-emerald-50 px-2.5 sm:px-3 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 transition-colors whitespace-nowrap shrink-0';
 
+  const label = isWindows
+    ? windowsInstallerUrl
+      ? 'Install App (.exe)'
+      : 'Install App'
+    : isIOS
+      ? 'Add App'
+      : 'Install App';
+
   return (
     <>
       <button
         type="button"
         onClick={() => void handleClick()}
-        aria-label="Add App to Home Screen"
+        aria-label={isWindows ? 'Download Windows Desktop App Installer' : 'Install App'}
         className={`${buttonClasses} ${className}`.trim()}
       >
         <Download className="h-3.5 w-3.5 shrink-0" />
-        <span className={variant === 'header' ? 'hidden md:inline' : ''}>
-          {isIOS ? 'Add App' : 'Install App'}
-        </span>
+        <span className={variant === 'header' ? 'hidden md:inline' : ''}>{label}</span>
       </button>
 
       <InstallGuideModal
         open={showGuide}
+        isWindows={isWindows}
         isIOS={isIOS}
         isAndroid={isAndroid}
+        windowsInstallerUrl={windowsInstallerUrl}
         onClose={() => setShowGuide(false)}
       />
     </>
@@ -186,33 +307,56 @@ export function PWAInstallButton({ variant = 'header', className = '' }: PWAInst
 }
 
 export function PWAStartupBanner() {
-  const { isInstallable, isInstalled, isIOS, isAndroid, bannerDismissed, dismissBanner, install } =
-    usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    isDesktopApp,
+    isWindows,
+    isIOS,
+    isAndroid,
+    windowsInstallerUrl,
+    bannerDismissed,
+    dismissBanner,
+    install,
+  } = usePWAInstall();
   const [visible, setVisible] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
   // Present startup suggestion gently after first paint so it feels smooth and welcoming
   useEffect(() => {
-    if (isInstalled || bannerDismissed) {
+    if (isInstalled || isDesktopApp || bannerDismissed) {
       setVisible(false);
       return;
     }
     const timer = window.setTimeout(() => setVisible(true), 700);
     return () => window.clearTimeout(timer);
-  }, [isInstalled, bannerDismissed]);
+  }, [isInstalled, isDesktopApp, bannerDismissed]);
 
-  if (isInstalled || bannerDismissed || !visible) {
+  if (isInstalled || isDesktopApp || bannerDismissed || !visible) {
     return (
       <InstallGuideModal
         open={showGuide}
+        isWindows={isWindows}
         isIOS={isIOS}
         isAndroid={isAndroid}
+        windowsInstallerUrl={windowsInstallerUrl}
         onClose={() => setShowGuide(false)}
       />
     );
   }
 
   const handleAddApp = async () => {
+    // On Windows desktop, deliver the real .exe installer instead of Chrome's shortcut prompt
+    if (isWindows) {
+      if (windowsInstallerUrl) {
+        triggerWindowsInstallerDownload(windowsInstallerUrl);
+        dismissBanner();
+        return;
+      }
+      setShowGuide(true);
+      return;
+    }
+
     if (isInstallable) {
       const outcome = await install();
       if (outcome === 'accepted') {
@@ -244,10 +388,12 @@ export function PWAStartupBanner() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-xs font-bold text-slate-900 leading-tight">
-                  Add Result Sheet App
+                  {isWindows ? 'Install Windows Desktop App' : 'Add Result Sheet App'}
                 </p>
                 <p className="mt-0.5 text-[11px] text-slate-600 leading-snug">
-                  Install on your device for instant full-screen access to marks, A3 results &amp; report cards.
+                  {isWindows
+                    ? 'Install as a real Windows app (.exe) for instant access to marks, A3 results & report cards.'
+                    : 'Install on your device for instant full-screen access to marks, A3 results & report cards.'}
                 </p>
               </div>
               <button
@@ -271,7 +417,11 @@ export function PWAStartupBanner() {
                 ) : (
                   <Download className="h-3.5 w-3.5 shrink-0" />
                 )}
-                Add to Device
+                {isWindows
+                  ? windowsInstallerUrl
+                    ? 'Download Installer'
+                    : 'Install App'
+                  : 'Add to Device'}
               </button>
               <button
                 type="button"
@@ -287,8 +437,10 @@ export function PWAStartupBanner() {
 
       <InstallGuideModal
         open={showGuide}
+        isWindows={isWindows}
         isIOS={isIOS}
         isAndroid={isAndroid}
+        windowsInstallerUrl={windowsInstallerUrl}
         onClose={() => setShowGuide(false)}
       />
     </>

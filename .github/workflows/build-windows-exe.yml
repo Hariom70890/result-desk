@@ -1,0 +1,66 @@
+name: Build Windows Installer (.exe)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: https://the-result-desk.vercel.app/
+        required: true
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package.json
+
+      - name: Set live appUrl in app-config.json
+        if: ${{ github.event.inputs.app_url != '' }}
+        shell: pwsh
+        run: |
+          $cfg = Get-Content app-config.json -Raw | ConvertFrom-Json
+          $cfg.appUrl = "${{ github.event.inputs.app_url }}".TrimEnd('/')
+          $cfg | ConvertTo-Json -Depth 4 | Set-Content app-config.json -Encoding UTF8
+
+      - name: Install desktop dependencies
+        run: npm install
+
+      - name: Build Windows Installer & Portable .exe
+        run: npm run dist:win
+
+      - name: Upload Windows .exe artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ResultSheet-Windows-Exe
+          path: |
+            desktop/release/ResultSheet-Setup-2026-27.exe
+            desktop/release/ResultSheet-Portable-2026-27.exe
+          if-no-files-found: error
+
+      - name: Publish public GitHub Release download URL
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || 'desktop-latest' }}
+          name: Result Sheet 2026-27 Windows App
+          make_latest: "true"
+          files: |
+            desktop/release/ResultSheet-Setup-2026-27.exe
+            desktop/release/ResultSheet-Portable-2026-27.exe
